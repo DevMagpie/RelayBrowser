@@ -1,0 +1,6 @@
+{
+  "name": "RelayBrowser",
+  "description": "Isolated multi-app browser orchestration and human-in-the-loop scraping console for handling CAPTCHAs, login walls, and automated retry workflows.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
