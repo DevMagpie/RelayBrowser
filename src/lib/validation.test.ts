@@ -89,3 +89,19 @@ test('extractDomainLabel and buildClientSnippets format expected outputs', () =>
   assert.ok(snippets.node.includes('flags/${res.flagId}/wait'));
   assert.ok(snippets.python.includes('Bearer rb_test_xxx'));
 });
+
+test('openapi.json is valid JSON describing all RelayBrowser v1 endpoints', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const spec = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'openapi.json'), 'utf-8')
+  );
+  assert.equal(spec.openapi, '3.1.0');
+  assert.ok(spec.paths['/api/v1/apps/{appId}/state']);
+  assert.ok(spec.paths['/api/v1/apps/{appId}/scrape']);
+  assert.ok(spec.paths['/api/v1/apps/{appId}/flag']);
+  assert.ok(spec.paths['/api/v1/apps/{appId}/flags/{flagId}']);
+  assert.ok(spec.paths['/api/v1/apps/{appId}/flags/{flagId}/wait']);
+  assert.ok(spec.components.securitySchemes.BearerAuth);
+  assert.ok(spec.components.securitySchemes.AppKeyHeader);
+});

@@ -73,6 +73,11 @@ async function startServer(): Promise<void> {
     res.json({ ok: true, service: 'RelayBrowser' });
   });
 
+  // Self-hosted OpenAPI specification for importing into external clients
+  app.get('/api/v1/openapi.json', (_req, res) => {
+    res.sendFile(path.resolve(__dirname, 'openapi.json'));
+  });
+
   // ---------------------------------------------------------------------------
   // Operator Console Endpoints (/api/console/*)
   // ---------------------------------------------------------------------------

@@ -1,0 +1,18 @@
+services:
+  relaybrowser:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+    volumes:
+      - relaybrowser_data:/app/data
+    init: true
+    shm_size: "1gb"
+    restart: unless-stopped
+
+volumes:
+  relaybrowser_data:

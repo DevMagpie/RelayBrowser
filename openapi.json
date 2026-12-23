@@ -1,0 +1,501 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "RelayBrowser Remote Scraping & Human-in-the-Loop API",
+    "version": "1.0.0",
+    "summary": "Isolated multi-app Chromium scraping API with human-in-the-loop CAPTCHA and login recovery.",
+    "description": "RelayBrowser exposes per-app isolated Chromium browser contexts for scraping sites protected by anti-bot checkpoints or authentication walls.\n\nStandard Workflow:\n1. Call POST /api/v1/apps/{appId}/scrape with a target URL and expected CSS selector or text.\n2. If the selector/text is missing (e.g., blocked by a CAPTCHA or login wall) and autoFlagOnMissing is true, the endpoint returns HTTP 422 with flagged=true and a flagId, alerting the human operator in the RelayBrowser UI.\n3. Alternatively, call POST /api/v1/apps/{appId}/flag explicitly to pause and request human intervention.\n4. Long-poll GET /api/v1/apps/{appId}/flags/{flagId}/wait until status becomes \"resolved\" after the human solves the challenge or signs in and clicks \"Mark Fixed & Signal Retry\".\n5. Retry POST /api/v1/apps/{appId}/scrape using the now-authenticated isolated browser profile."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Local or Docker container instance"
+    }
+  ],
+  "tags": [
+    {
+      "name": "System",
+      "description": "Service health and OpenAPI discovery"
+    },
+    {
+      "name": "Scraping",
+      "description": "Isolated browser state inspection and page extraction"
+    },
+    {
+      "name": "Human-in-the-Loop",
+      "description": "Flagging blocked sessions and waiting for human resolution"
+    }
+  ],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": ["System"],
+        "operationId": "getHealth",
+        "summary": "Health check",
+        "responses": {
+          "200": {
+            "description": "Service is healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["ok", "service"],
+                  "properties": {
+                    "ok": { "type": "boolean", "const": true },
+                    "service": { "type": "string", "example": "RelayBrowser" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/openapi.json": {
+      "get": {
+        "tags": ["System"],
+        "operationId": "getOpenApiSpec",
+        "summary": "Retrieve this OpenAPI 3.1.0 specification",
+        "responses": {
+          "200": {
+            "description": "OpenAPI specification JSON",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{appId}/state": {
+      "get": {
+        "tags": ["Scraping"],
+        "operationId": "getAppState",
+        "summary": "Get isolated app browser state",
+        "description": "Returns the current URL, page title, session status, active flag ID, and cookie count for the isolated app profile.",
+        "security": [{ "BearerAuth": [] }, { "AppKeyHeader": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/AppId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current isolated app state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["app"],
+                  "properties": {
+                    "app": { "$ref": "#/components/schemas/BrowserApp" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/apps/{appId}/scrape": {
+      "post": {
+        "tags": ["Scraping"],
+        "operationId": "scrapePage",
+        "summary": "Navigate and extract content from a page",
+        "description": "Navigates the app's isolated Chromium context to the target URL, optionally waits for a selector, extracts text and HTML, and verifies expected text. If expected content is missing and autoFlagOnMissing is true (default), automatically creates an open intervention flag and returns HTTP 422 with flagId.",
+        "security": [{ "BearerAuth": [] }, { "AppKeyHeader": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/AppId" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ScrapeRequest" },
+              "example": {
+                "url": "https://example.com/protected-report",
+                "extractSelector": "#protected-report",
+                "expectedText": "Q4 Summary",
+                "timeoutMs": 5000,
+                "autoFlagOnMissing": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scrape succeeded and expected content was extracted",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ScrapeResult" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": {
+            "description": "Navigation or content verification failed (e.g. blocked by CAPTCHA or login wall). Check flagged and flagId to wait for human intervention.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ScrapeResult" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{appId}/flag": {
+      "post": {
+        "tags": ["Human-in-the-Loop"],
+        "operationId": "flagSession",
+        "summary": "Flag a session for human intervention",
+        "description": "Explicitly marks the isolated app browser as needing human review, captures a live screenshot and text snapshot, alerts connected operators in real time, and returns a flagId to poll or wait on.",
+        "security": [{ "BearerAuth": [] }, { "AppKeyHeader": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/AppId" }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/FlagRequest" },
+              "example": {
+                "reason": "Cloudflare Turnstile challenge blocking report table",
+                "expectedSelector": "#protected-report",
+                "url": "https://example.com/protected-report"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Flag created and human operator notified",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/FlagCreatedResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/apps/{appId}/flags/{flagId}": {
+      "get": {
+        "tags": ["Human-in-the-Loop"],
+        "operationId": "getFlagStatus",
+        "summary": "Get flag status",
+        "description": "Polls the current status of a previously created intervention flag.",
+        "security": [{ "BearerAuth": [] }, { "AppKeyHeader": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/AppId" },
+          { "$ref": "#/components/parameters/FlagId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Flag details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["flag"],
+                  "properties": {
+                    "flag": { "$ref": "#/components/schemas/InterventionFlag" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/apps/{appId}/flags/{flagId}/wait": {
+      "get": {
+        "tags": ["Human-in-the-Loop"],
+        "operationId": "waitForFlagResolution",
+        "summary": "Long-poll until human fixes or dismisses a flag",
+        "description": "Holds the HTTP connection open up to timeoutMs (clamped between 1000 and 180000 ms) and returns immediately when the human operator clicks \"Mark Fixed & Signal Retry\" or \"Dismiss\".",
+        "security": [{ "BearerAuth": [] }, { "AppKeyHeader": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/AppId" },
+          { "$ref": "#/components/parameters/FlagId" },
+          {
+            "name": "timeoutMs",
+            "in": "query",
+            "required": false,
+            "description": "Maximum long-poll wait duration in milliseconds (default 60000, range 1000-180000).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1000,
+              "maximum": 180000,
+              "default": 60000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resolution state or timeout",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/FlagWaitResult" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Per-app API key issued upon app creation or key rotation (e.g. Authorization: Bearer rb_live_...)."
+      },
+      "AppKeyHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-App-Key",
+        "description": "Alternative header for passing the per-app API key."
+      }
+    },
+    "parameters": {
+      "AppId": {
+        "name": "appId",
+        "in": "path",
+        "required": true,
+        "description": "Isolated browser application ID (e.g. app_cloudgate_demo).",
+        "schema": { "type": "string" }
+      },
+      "FlagId": {
+        "name": "flagId",
+        "in": "path",
+        "required": true,
+        "description": "Intervention flag ID (e.g. flg_a1b2c3d4e5f6).",
+        "schema": { "type": "string" }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Invalid request payload or blocked target URL",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Missing or invalid per-app API key",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Requested app or flag does not exist",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "AppStatus": {
+        "type": "string",
+        "enum": ["idle", "active", "flagged", "resolved", "error"]
+      },
+      "FlagStatus": {
+        "type": "string",
+        "enum": ["open", "resolved", "dismissed"]
+      },
+      "UserAgentPreset": {
+        "type": "string",
+        "enum": ["chrome-mac", "chrome-win", "chrome-linux"]
+      },
+      "BrowserApp": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "initialUrl",
+          "userAgentPreset",
+          "apiKeyPrefix",
+          "status",
+          "currentUrl",
+          "pageTitle",
+          "activeFlagId",
+          "cookiesCount",
+          "lastFrameUrl",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "initialUrl": { "type": "string" },
+          "userAgentPreset": { "$ref": "#/components/schemas/UserAgentPreset" },
+          "apiKeyPrefix": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/AppStatus" },
+          "currentUrl": { "type": "string" },
+          "pageTitle": { "type": "string" },
+          "activeFlagId": { "type": ["string", "null"] },
+          "cookiesCount": { "type": "integer", "minimum": 0 },
+          "lastFrameUrl": { "type": ["string", "null"] },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ScrapeRequest": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Public http(s) URL or /sandbox/ target path. Defaults to the app's currentUrl or initialUrl."
+          },
+          "waitForSelector": {
+            "type": "string",
+            "description": "Optional CSS selector to wait for before extraction."
+          },
+          "extractSelector": {
+            "type": "string",
+            "description": "Optional CSS selector whose innerText and outerHTML are returned (defaults to document.body)."
+          },
+          "expectedText": {
+            "type": "string",
+            "description": "Optional substring that must be present in the extracted content or body text."
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 500,
+            "maximum": 30000,
+            "default": 5000,
+            "description": "Selector wait timeout in milliseconds."
+          },
+          "autoFlagOnMissing": {
+            "type": "boolean",
+            "default": true,
+            "description": "If true, automatically flags the session for human intervention when navigation, selector wait, or text check fails."
+          },
+          "flagReason": {
+            "type": "string",
+            "description": "Custom human-readable reason shown to the operator if auto-flagged."
+          }
+        }
+      },
+      "ScrapeResult": {
+        "type": "object",
+        "required": [
+          "ok",
+          "url",
+          "title",
+          "statusCode",
+          "extractedText",
+          "extractedHtml",
+          "cookiesCount",
+          "durationMs"
+        ],
+        "properties": {
+          "ok": { "type": "boolean" },
+          "flagged": { "type": "boolean" },
+          "flagId": { "type": "string" },
+          "url": { "type": "string" },
+          "title": { "type": "string" },
+          "statusCode": { "type": ["integer", "null"] },
+          "extractedText": { "type": "string" },
+          "extractedHtml": { "type": "string" },
+          "cookiesCount": { "type": "integer", "minimum": 0 },
+          "durationMs": { "type": "integer", "minimum": 0 },
+          "error": { "type": "string" }
+        }
+      },
+      "FlagRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Explanation of why human intervention is needed."
+          },
+          "expectedSelector": { "type": "string" },
+          "expectedText": { "type": "string" },
+          "url": { "type": "string" },
+          "snapshotText": { "type": "string" }
+        }
+      },
+      "FlagCreatedResponse": {
+        "type": "object",
+        "required": ["flagId", "status", "waitUrl"],
+        "properties": {
+          "flagId": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/FlagStatus" },
+          "waitUrl": { "type": "string" }
+        }
+      },
+      "InterventionFlag": {
+        "type": "object",
+        "required": [
+          "id",
+          "appId",
+          "reason",
+          "expectedSelector",
+          "expectedText",
+          "targetUrl",
+          "snapshotText",
+          "screenshotDataUrl",
+          "status",
+          "resolutionNote",
+          "createdAt",
+          "resolvedAt"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "appId": { "type": "string" },
+          "appName": { "type": "string" },
+          "reason": { "type": "string" },
+          "expectedSelector": { "type": "string" },
+          "expectedText": { "type": "string" },
+          "targetUrl": { "type": "string" },
+          "snapshotText": { "type": "string" },
+          "screenshotDataUrl": { "type": ["string", "null"] },
+          "status": { "$ref": "#/components/schemas/FlagStatus" },
+          "resolutionNote": { "type": ["string", "null"] },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "resolvedAt": { "type": ["string", "null"], "format": "date-time" }
+        }
+      },
+      "FlagWaitResult": {
+        "type": "object",
+        "required": ["status", "flag"],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["resolved", "dismissed", "timeout"]
+          },
+          "flag": {
+            "oneOf": [
+              { "$ref": "#/components/schemas/InterventionFlag" },
+              { "type": "null" }
+            ]
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": { "type": "string" }
+        }
+      }
+    }
+  }
+}
