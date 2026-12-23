@@ -1,0 +1,52 @@
+{
+  "name": "relaybrowser-desktop",
+  "version": "1.0.0",
+  "description": "Downloadable Electron desktop companion for RelayBrowser. Lets local and web apps request isolated browser scraping with human-in-the-loop CAPTCHA and login recovery.",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test lib/security.test.cjs",
+    "dist": "electron-builder",
+    "build:mac": "electron-builder --mac",
+    "build:win": "electron-builder --win",
+    "build:linux": "electron-builder --linux"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "app.relaybrowser.desktop",
+    "productName": "RelayBrowser Desktop",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "relaybrowser-client.js",
+      "openapi.json",
+      "lib/**/*.cjs",
+      "renderer/**/*",
+      "!lib/**/*.test.cjs"
+    ],
+    "protocols": [
+      {
+        "name": "RelayBrowser",
+        "schemes": ["relaybrowser"]
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.utilities",
+      "target": ["dmg", "zip"]
+    },
+    "win": {
+      "target": ["nsis", "portable"]
+    },
+    "linux": {
+      "category": "Utility",
+      "target": ["AppImage", "deb"]
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BrowserStage } from './components/BrowserStage';
+import { DesktopView } from './components/DesktopView';
 import { InspectorPanel } from './components/InspectorPanel';
 import { IntegrationView } from './components/IntegrationView';
 import { NewAppModal } from './components/NewAppModal';
@@ -281,7 +282,9 @@ export default function App() {
       )}
 
       <main className="flex-1 flex flex-col lg:flex-row min-h-0">
-        {activeTab === 'queue' ? (
+        {activeTab === 'desktop' ? (
+          <DesktopView />
+        ) : activeTab === 'queue' ? (
           <QueueView
             flags={flags}
             onInspectApp={(appId) => {

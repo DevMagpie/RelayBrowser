@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react';
 
-export type WorkspaceTab = 'control' | 'queue' | 'integration';
+export type WorkspaceTab = 'control' | 'queue' | 'integration' | 'desktop';
 
 interface TopBarProps {
   activeTab: WorkspaceTab;
@@ -19,6 +19,7 @@ export function TopBar({
     { id: 'control', label: 'Browser Control' },
     { id: 'queue', label: 'Attention Queue', count: openFlagsCount },
     { id: 'integration', label: 'API & Integration' },
+    { id: 'desktop', label: 'Desktop App' },
   ];
 
   return (
@@ -71,7 +72,7 @@ export function TopBar({
 
       {/* Mobile navigation strip so labels never clip at 390px */}
       <nav
-        className="flex md:hidden items-center justify-around border-t border-slate-100 px-2"
+        className="flex md:hidden items-center justify-start gap-2 overflow-x-auto border-t border-slate-100 px-3"
         aria-label="Mobile workspace views"
       >
         {navItems.map((item) => (

@@ -9,13 +9,21 @@
   "servers": [
     {
       "url": "http://localhost:3000",
-      "description": "Local or Docker container instance"
+      "description": "Server / Docker container instance"
+    },
+    {
+      "url": "http://127.0.0.1:47290",
+      "description": "Local RelayBrowser Desktop (Electron companion)"
     }
   ],
   "tags": [
     {
       "name": "System",
-      "description": "Service health and OpenAPI discovery"
+      "description": "Service health, desktop bundle download, and OpenAPI discovery"
+    },
+    {
+      "name": "Pairing",
+      "description": "Local desktop companion origin-approval handshake"
     },
     {
       "name": "Scraping",
@@ -62,6 +70,84 @@
             "content": {
               "application/json": {
                 "schema": { "type": "object" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/desktop/bundle": {
+      "get": {
+        "tags": ["System"],
+        "operationId": "downloadDesktopBundle",
+        "summary": "Download the Electron desktop companion source package (.zip)",
+        "description": "Available on the server/Docker version. Returns a zip archive containing the standalone RelayBrowser Desktop Electron app and relaybrowser-client.js SDK.",
+        "responses": {
+          "200": {
+            "description": "ZIP archive of relaybrowser-desktop",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pair": {
+      "post": {
+        "tags": ["Pairing"],
+        "operationId": "pairWebApp",
+        "summary": "Request user approval to pair a web app with RelayBrowser Desktop",
+        "description": "Available on the local RelayBrowser Desktop app (http://127.0.0.1:47290). Shows an approval prompt displaying the caller's exact HTTP Origin header. If approved, creates an isolated Electron session partition bound to that origin and returns a scoped Bearer API key.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                  "name": { "type": "string", "maxLength": 80 },
+                  "description": { "type": "string" },
+                  "initialUrl": { "type": "string" }
+                }
+              },
+              "example": {
+                "name": "StoryVault Archiver",
+                "description": "Archive chapters from sites behind login or Cloudflare",
+                "initialUrl": "https://example.com"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Pairing approved and isolated profile provisioned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["appId", "apiKey", "app", "baseUrl"],
+                  "properties": {
+                    "appId": { "type": "string" },
+                    "apiKey": { "type": "string" },
+                    "baseUrl": { "type": "string" },
+                    "app": { "$ref": "#/components/schemas/BrowserApp" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": {
+            "description": "Pairing request denied or timed out",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
               }
             }
           }

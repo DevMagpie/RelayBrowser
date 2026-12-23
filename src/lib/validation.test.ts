@@ -102,6 +102,21 @@ test('openapi.json is valid JSON describing all RelayBrowser v1 endpoints', asyn
   assert.ok(spec.paths['/api/v1/apps/{appId}/flag']);
   assert.ok(spec.paths['/api/v1/apps/{appId}/flags/{flagId}']);
   assert.ok(spec.paths['/api/v1/apps/{appId}/flags/{flagId}/wait']);
+  assert.ok(spec.paths['/api/v1/pair']);
+  assert.ok(spec.paths['/api/v1/desktop/bundle']);
   assert.ok(spec.components.securitySchemes.BearerAuth);
   assert.ok(spec.components.securitySchemes.AppKeyHeader);
+});
+
+test('buildDesktopBundleZip packages Electron companion app as valid PKZIP', async () => {
+  const { buildDesktopBundleZip } = await import('../../server/desktopBundle');
+  const zip = buildDesktopBundleZip(process.cwd());
+  assert.ok(zip.length > 1000);
+  // PKZIP local file header signature 0x04034b50
+  assert.equal(zip.readUInt32LE(0), 0x04034b50);
+  const ascii = zip.toString('utf-8');
+  assert.ok(ascii.includes('relaybrowser-desktop/package.json'));
+  assert.ok(ascii.includes('relaybrowser-desktop/main.cjs'));
+  assert.ok(ascii.includes('relaybrowser-desktop/relaybrowser-client.js'));
+  assert.ok(ascii.includes('relaybrowser-desktop/openapi.json'));
 });

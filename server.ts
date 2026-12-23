@@ -4,6 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { browserManager } from './server/browserManager';
+import { buildDesktopBundleZip } from './server/desktopBundle';
 import { registerSandboxRoutes } from './server/sandboxRoutes';
 import {
   addLog,
@@ -76,6 +77,21 @@ async function startServer(): Promise<void> {
   // Self-hosted OpenAPI specification for importing into external clients
   app.get('/api/v1/openapi.json', (_req, res) => {
     res.sendFile(path.resolve(__dirname, 'openapi.json'));
+  });
+
+  // Downloadable Electron local desktop companion source bundle (.zip)
+  app.get('/api/v1/desktop/bundle', (_req, res) => {
+    try {
+      const zip = buildDesktopBundleZip(process.cwd());
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', 'attachment; filename="relaybrowser-desktop.zip"');
+      res.setHeader('Content-Length', String(zip.length));
+      res.send(zip);
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Failed to build desktop bundle',
+      });
+    }
   });
 
   // ---------------------------------------------------------------------------

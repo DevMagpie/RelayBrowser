@@ -32,6 +32,7 @@ RUN npm install --omit=dev && \
 
 COPY --from=builder /app/dist ./dist
 COPY openapi.json ./
+COPY desktop ./desktop
 COPY server.ts ./
 COPY server ./server
 COPY src/types.ts ./src/types.ts

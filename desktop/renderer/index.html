@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self';"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RelayBrowser Desktop</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">RelayBrowser Desktop</div>
+      <div class="endpoint" id="local-endpoint">http://127.0.0.1:47290</div>
+      <button type="button" class="btn btn-primary" id="new-app-btn">New Profile</button>
+    </header>
+
+    <section id="pairing-banner" class="pairing-area hidden" aria-live="polite"></section>
+
+    <main class="workspace">
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <h2>Isolated Profiles</h2>
+          <span class="mono muted" id="app-count">0</span>
+        </div>
+        <div id="app-list" class="app-list"></div>
+      </aside>
+
+      <section class="content" id="content-area">
+        <div id="empty-state" class="empty-state">
+          <h1>Ready for local web apps</h1>
+          <p>
+            Keep this app open while using a compatible web app (such as a web-novel or fanfic archiver).
+            When a site requests pairing, approve it above to give it an isolated browser profile on your computer.
+          </p>
+        </div>
+
+        <div id="app-detail" class="detail hidden">
+          <div id="flag-banner" class="flag-banner hidden" role="alert"></div>
+
+          <div class="detail-head">
+            <div>
+              <h1 id="detail-name"></h1>
+              <p class="muted" id="detail-meta"></p>
+            </div>
+            <div class="actions">
+              <button type="button" class="btn btn-primary" id="open-browser-btn">Open Browser Window</button>
+              <button type="button" class="btn" id="clear-session-btn">Reset Session</button>
+              <button type="button" class="btn" id="rotate-key-btn">Rotate Key</button>
+              <button type="button" class="btn btn-danger" id="delete-app-btn">Remove</button>
+            </div>
+          </div>
+
+          <div id="fresh-key-box" class="key-box hidden"></div>
+
+          <div class="grid-info">
+            <div class="info-cell">
+              <div class="label">App ID</div>
+              <code class="mono" id="detail-id"></code>
+            </div>
+            <div class="info-cell">
+              <div class="label">Allowed Web Origin</div>
+              <code class="mono" id="detail-origin"></code>
+            </div>
+            <div class="info-cell">
+              <div class="label">Current URL</div>
+              <code class="mono truncate" id="detail-url"></code>
+            </div>
+          </div>
+
+          <section class="logs-section">
+            <h2>Recent Activity</h2>
+            <div id="log-list" class="log-list"></div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="new-app-dialog" class="dialog">
+      <form id="new-app-form" method="dialog">
+        <div class="dialog-head">
+          <h2>Create Isolated Profile</h2>
+        </div>
+        <div class="dialog-body">
+          <label for="new-name">Profile Name</label>
+          <input id="new-name" required placeholder="e.g. StoryVault Archiver" />
+
+          <label for="new-url">Initial URL</label>
+          <input id="new-url" required value="https://example.com" />
+
+          <label for="new-origin">Allowed Web Origin (optional)</label>
+          <input id="new-origin" placeholder="https://archiver.example.com" />
+
+          <p id="new-error" class="error hidden"></p>
+        </div>
+        <div class="dialog-foot">
+          <button type="button" class="btn" id="cancel-new-btn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Profile</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
